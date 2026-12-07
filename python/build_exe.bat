@@ -10,7 +10,7 @@ if errorlevel 1 (
 )
 echo.
 echo === Exe bouwen ===
-python -m PyInstaller --onefile --windowed --clean --noconfirm --name AudioShareUploader --icon app.ico --add-data "app.ico;." --hidden-import pystray._win32 AudioShareUploader.py
+python -m PyInstaller --onefile --windowed --clean --noconfirm --name AudioShareUploader --icon app.ico --add-data "app.ico;." --hidden-import pystray._win32 --collect-all _sounddevice_data --collect-all _soundfile_data AudioShareUploader.py
 if errorlevel 1 (
     echo.
     echo Bouwen mislukt, zie de melding hierboven.

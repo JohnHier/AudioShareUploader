@@ -1,93 +1,110 @@
-# AudioShare Uploader 1.0 (Python)
+# AudioShare Uploader 1.1
 
-Uploadt programma's automatisch naar AudioShare vanaf een pc in de studio: op een vaste tijd, of zodra een bestand vernieuwd is. Het is een gewoon Windows-programma met een eigen venster, net als het Studio Script. Sluit je het venster, dan werkt hij door op de achtergrond, met een icoon rechtsonder bij de klok.
+Doet alles wat automatisch naar AudioShare gaat, vanaf een pc in de studio of de serverruimte:
+- **Bestand bewaken:** uploaden zodra een bestand nieuw of veranderd is.
+- **Vaste tijd:** op gekozen dagen en tijdstip uploaden.
+- **Opnemen via UDP:** StationPlaylist (of een planner) stuurt START en STOP; de Uploader neemt op van een geluidsingang (bijv. Dante) en uploadt en/of slaat op.
 
-Op afstand instellen gaat via een remote desktop (AnyDesk, Extern bureaublad). Er is geen webinterface meer.
+Het werk is verdeeld:
+- **Inrichten** gebeurt één keer op de pc zelf (tabblad **Inrichten**): geluidsingangen, mappen, UDP, opnamemap.
+- **Bedienen** gebeurt in AudioShare: welke programma's, wanneer en hoe (Recorders → Studio's → **Automatische taken**).
 
-## In het kort: een programma laten uploaden
+Werkt met AudioShare 1.9.0 of nieuwer. Met een oudere AudioShare werkt hij zoals versie 1.0: taken lokaal op de pc.
 
-**1. In AudioShare (als admin)**
-1. Staat het programma er nog niet? Maak het aan onder **Programma's**.
-2. Ga naar **Recorders → Studio's**, open de studio van deze pc (bijv. "Server Studio 2") en **vink het programma aan**.
+## Een programma laten uploaden of opnemen
 
-**2. In de Uploader**
-1. Open het venster: dubbelklik op het icoon rechtsonder bij de klok, of start `AudioShareUploader.exe` nog een keer.
-2. Tabblad **Koppeling en instellingen** → **Programma's verversen**. Het nieuwe programma moet nu in de lijst staan.
-3. Tabblad **Taken** → **Nieuwe taak**. Vul in:
+**1. In AudioShare (admin)**
+1. Het programma bestaat onder **Programma's**.
+2. **Recorders → Studio's** → de studio van deze pc → vink het programma aan bij *Mag aanleveren voor* → **Programma's opslaan**.
+3. In hetzelfde blok, onder **Automatische taken** → **Taak toevoegen**:
 
-| Veld | Uitleg |
+| Soort | Vul in |
 |---|---|
-| Naam van de taak | Vrij te kiezen, staat in AudioShare als "bediend door: Automatische upload (naam)" |
-| Programma | Uit de lijst die AudioShare voor deze studio toestaat |
-| Bron | **Eén vast bestand**, of **een map** (dan neemt hij het nieuwste audiobestand: MP3, WAV, FLAC of OGG). Netwerkschijven zoals `Y:\` werken zoals in Verkenner |
-| Wanneer uploaden | **Bewaken**: zodra het bestand nieuw of veranderd is. **Vaste tijd**: op de aangevinkte dagen en het tijdstip |
-| Wachttijd | Zo lang moet een bestand ongewijzigd zijn (standaard 60 s), zodat een half weggeschreven opname niet meegaat |
-| Uitzenddatum | Vandaag, morgen, de eerstvolgende uitzenddag (vandaag telt mee), of uit de bestandsnaam (`2026-11-14`, `20261114`, `14-11-2026`) |
-| Titel | Sjabloon met `{programma}`, `{datum}`, `{dag}`, `{bestand}` |
+| Bestand bewaken | Map (naam zoals ingericht op de pc), eventueel een vast bestand, wachttijd |
+| Vaste tijd | Map, eventueel een vast bestand, dagen en tijd |
+| Opnemen via UDP | Ingang (naam zoals ingericht), roosterblok (dagen, van–tot), maximale duur, wat er na STOP gebeurt (uploaden, opslaan in een map, of allebei) |
 
-Onderaan het venster zie je meteen welk bestand hij nu zou uploaden, met welke titel en voor welke datum.
+Voor alle soorten: uitzenddatum (vandaag, morgen, eerstvolgende uitzenddag, uit de bestandsnaam), titel (`{programma}`, `{datum}`, `{dag}`, `{bestand}`, `{tijd}`), omschrijving. Een bestaande aflevering op dezelfde datum wordt altijd vervangen.
 
-4. **Opslaan.**
+Binnen een minuut haalt de Uploader de taak op. In AudioShare zie je daarna per taak de status, de laatste upload en eventuele fouten, plus het logboek van de Uploader. **Nu uploaden** werkt ook vanuit AudioShare.
 
-**Goed om te weten**
-- Bij een nieuwe taak, of als je de bron verandert, telt het bestand dat er nu al staat als verstuurd. Wil je dat bestand toch uploaden: kies de taak en klik op **Nu uploaden**.
-- Staat er al een aflevering op die datum, dan wordt die vervangen.
-- Een bestand met dezelfde inhoud wordt niet nog een keer voor dezelfde datum geüpload.
-- Voldoet een bestand niet aan de normen (WAV, FLAC, OGG, of een MP3 met een te lage bitrate), dan zet de Uploader het om naar MP3 320 kbps. Het origineel wordt nooit veranderd, verplaatst of verwijderd.
-- Een geplande upload die meer dan 6 uur gemist is (pc stond uit), wordt overgeslagen en in het logboek gezet.
+**2. Op de pc:** niets, als de ingang of map al is ingericht. Anders eerst op het tabblad **Inrichten** toevoegen.
+
+## Opnemen via UDP
+
+| Commando | Werking | Antwoord |
+|---|---|---|
+| `START` | Start de taak waarvan het roosterblok nu loopt (5 min speling vooraf) | `OK WAITING DeBlik1 1500` (met vertraging) of `OK RECORDING DeBlik1` |
+| `START DeBlik1` | Start de taak van dat programma (slug uit AudioShare), ook buiten het blok | idem |
+| `STOP` / `STOP DeBlik1` | Stopt (alle of die ene) opname | `OK STOPPING DeBlik1 2500` of `OK STOPPED DeBlik1 42:17` |
+| `STATUS` | Wat er loopt | `OK IDLE` of `OK RECORDING DeBlik1 0:42:17` |
+
+- Fouten: `ERR UNKNOWN_PROGRAM` (geen taak, er wordt niet opgenomen), `ERR ALREADY_RECORDING`, `ERR NOT_RECORDING`, `ERR NO_INPUT`, `ERR BAD_KEY`, `ERR TASK_OFF`.
+- Aanhalingstekens rond de slug mogen. Per ingang één opname tegelijk.
+- **Vertraging** (Inrichten → UDP): na START begint de opname zoveel milliseconden later; na STOP loopt hij zoveel milliseconden door. STOP terwijl START nog wacht = geen opname (`OK CANCELLED`).
+- Komt er geen STOP, dan stopt hij na de maximale duur (melding).
+- Opname: 24-bit WAV in de opnamemap, crashveilig. Meldingen bij stilte, een weggevallen ingang en weinig schijfruimte. Na STOP: korte fade, dan uploaden (MP3 320) en/of opslaan (FLAC, WAV of MP3). Het origineel blijft in de opnamemap; opruimen kan na een aantal dagen.
+- In AudioShare staat bij de aflevering "bediend door: Automatische opname (taaknaam)".
+- Testen kan met de **UDP Tester** of in PowerShell:
+  `$u=New-Object Net.Sockets.UdpClient; $b=[Text.Encoding]::UTF8.GetBytes("START"); $u.Send($b,$b.Length,"127.0.0.1",47820)`
+
+## Inrichten (één keer, ter plekke)
+
+Tabblad **Inrichten**, met een beheerwachtwoord dat je de eerste keer kiest.
+
+- **Ingangen:** naam (zoals AudioShare hem ziet), geluidsapparaat, kanaal of kanalenpaar, samplerate. Dante: kies de Dante-geluidskaart, bij voorkeur via *Windows WASAPI*, en het kanalenpaar. **Niveau testen** meet 3 seconden en toont het piekniveau.
+- **Mappen:** naam en pad. Alleen uit deze mappen leest de Uploader, en alleen hierin slaat hij op. Netwerkschijven (`Y:\`) werken zoals in Verkenner.
+- **UDP:** poort (standaard 47820), toegestane afzenders (IP-adressen; 127.0.0.1 = deze pc), optioneel een sleutel (`key=…` in elk commando), vertraging na START en na STOP in milliseconden.
+- **Opnames:** opnamemap, originele WAV's opruimen na zoveel dagen (0 = nooit), melding bij stilte na zoveel seconden.
+
+Hernoem je een ingang of map, zet dan de taken in AudioShare die hem gebruiken om.
 
 ## Het venster
 
-- **Taken**: alle taken met hun laatste upload en status. Dubbelklik om te bewerken. Rood = er is iets mis (de melding staat erbij), grijs = taak staat uit.
-- **Uploads**: de wachtrij met voortgangsbalk. Een mislukte upload kun je **opnieuw proberen**.
-- **Logboek**: alles wat er gebeurt; groen = gelukt, oranje = waarschuwing, rood = fout.
-- **Koppeling en instellingen**: met welke studio hij gekoppeld is, de programma's, automatisch starten, en **Uploader afsluiten**.
+- **Taken:** de taken zoals AudioShare ze stuurt (alleen bekijken) met status; **Nu uploaden**. Rechtsboven: of UDP luistert, of wat er wordt opgenomen.
+- **Uploads:** de wachtrij met voortgang; mislukte uploads opnieuw proberen.
+- **Logboek:** groen = gelukt, oranje = waarschuwing, rood = fout. Gaat ook naar AudioShare.
+- **Inrichten:** zie hierboven.
+- **Koppeling:** studio, programma's, automatisch starten, Uploader afsluiten.
 
-Het kruisje sluit alleen het venster; de Uploader werkt door. Echt afsluiten: rechtsklik op het icoon bij de klok → **Afsluiten**, of de knop in het laatste tabblad.
+Het kruisje sluit alleen het venster; de Uploader werkt door (icoon bij de klok). Afsluiten: rechtsklik op het icoon → **Afsluiten**. Lopende opnames worden dan netjes afgesloten.
 
 ## Installeren (nieuwe studio)
 
-1. In AudioShare (admin): **Recorders → Studio's**. Maak een studio aan (bijv. "Server Studio 2"), vink de programma's aan en klik op **Uploader downloaden**.
+1. AudioShare → **Recorders → Studio's** → studio aanmaken (bijv. "Server Studio 2"), programma's aanvinken → **Uploader downloaden**.
 2. Pak de zip uit in een vaste map, bijv. `C:\AudioShareUploader\`.
-3. Log in op Windows met de gebruiker die bij de audiobestanden kan (dezelfde schijven, zoals `Y:`).
-4. Dubbelklik op `AudioShareUploader.exe`. Waarschuwt Windows ("Windows heeft uw pc beveiligd")? Klik op **Meer informatie → Toch uitvoeren**.
-5. Hij koppelt zichzelf met het koppelbestand uit de zip. Kijk op het tabblad **Koppeling en instellingen** of de studio en de programma's kloppen.
-6. **Taken → Nieuwe taak.**
+3. Log in op Windows met de gebruiker die bij de audiobestanden en de Dante-geluidskaart kan.
+4. Dubbelklik op `AudioShareUploader.exe` (Windows-waarschuwing: **Meer informatie → Toch uitvoeren**). Hij koppelt zichzelf met het koppelbestand uit de zip.
+5. Tabblad **Inrichten**: wachtwoord kiezen, ingangen en mappen toevoegen, UDP instellen. Sta UDP-poort 47820 toe in de Windows Firewall als StationPlaylist op een andere pc draait.
+6. Taken maken in AudioShare.
 
-Daarna start hij vanzelf als deze Windows-gebruiker inlogt (in het systeemvak). Zorg dat de pc na een herstart automatisch inlogt. Beheerrechten zijn niet nodig.
+Hij start voortaan vanzelf als deze Windows-gebruiker inlogt; laat de pc na een herstart automatisch inloggen. Beheerrechten zijn niet nodig.
 
-Zit er geen koppelbestand bij, of is het verlopen? Tabblad **Koppeling en instellingen** → **Koppelen met bestand…** of **Koppelen met code…**.
+## Overstappen
 
-## Overstappen van de vorige versie (met webinterface)
+**Van 1.0:** Uploader afsluiten, exe vervangen, starten. De lokale taken gaan bij de eerste verbinding één keer naar AudioShare (als daar voor deze studio nog geen taken staan); hun bronpaden worden benoemde mappen. Daarna stel je taken alleen nog in AudioShare in. Wat al geüpload was, wordt niet opnieuw geüpload.
 
-1. Sluit de oude versie af: `http://localhost:8470` → Instellingen → **Uploader afsluiten**.
-2. Zet de nieuwe `AudioShareUploader.exe` op de plek van de oude.
-3. Dubbelklik erop.
-
-Taken, koppeling en logboek blijven bewaard (zelfde datamap). Ook automatisch starten neemt hij over. Draait de oude versie nog, dan meldt de nieuwe dat en start hij niet, zodat ze niet allebei gaan uploaden.
-
-Stond de oude versie als **service** geïnstalleerd (0.1/0.2)? Dan eerst in een opdrachtprompt als administrator: `AudioShareUploader.exe uninstall` met de oude exe, en daarna opnieuw koppelen.
+**Van de automatische modus van de Studio Recorder (0.9):** eerst de Uploader inrichten en de UDP-taken in AudioShare maken (zelfde slugs en roosterblokken), testen met de UDP Tester, en pas dan de automatische modus in de Recorder uitzetten. Zolang de Recorder op poort 47820 luistert, meldt de Uploader dat de poort bezet is.
 
 ## Meldingen
 
-Problemen gaan naar AudioShare, en AudioShare mailt ze naar het meldingsadres uit de platforminstellingen: een mislukte upload, een upload die al een uur niet lukt, geen nieuw bestand op een vaste tijd, en een bron die niet gevonden wordt (maximaal één keer per dag). Alles staat ook in het **Logboek**.
+AudioShare mailt het meldingsadres bij: een mislukte upload, een upload die al een uur niet lukt, geen nieuw bestand op een vaste tijd, een bron die niet gevonden wordt (max. één keer per dag), een opname die niet start, stilte, een weggevallen ingang, weinig schijfruimte, en als de Uploader 30 minuten offline is.
 
 ## Beveiliging
 
-- De koppeling is een **studio**: de sleutel geeft alleen toegang tot de programma's van die studio en is in AudioShare met één klik in te trekken.
-- De sleutel staat in Windows Credential Manager van de ingelogde gebruiker (versleuteld door Windows), niet in een bestand.
-- Het koppelbestand werkt één keer en krijgt daarna de extensie `.gebruikt`.
-- Er staat geen poort open naar het netwerk; de Uploader praat alleen met AudioShare (HTTPS).
+- Koppeling als **studio**: de sleutel geeft alleen toegang tot de programma's van die studio en is in AudioShare met één klik in te trekken. Op de pc staat hij in Windows Credential Manager.
+- AudioShare kan de pc alleen laten werken met de ingangen en mappen die hier zijn ingericht; nooit met een willekeurig pad.
+- UDP alleen van toegestane afzenders, optioneel met sleutel. Verder staat er geen poort open.
 
 ## Beheer
 
-- Gegevens: `C:\ProgramData\AudioShareUploader\` (`settings.json`, `tasks.json`, `uploads.json` met wachtrij en logboek, `werk\` voor omgezette kopieën). Knop **Datamap openen** in het laatste tabblad.
-- Bijwerken: Uploader afsluiten, exe vervangen, dubbelklikken.
+- Gegevens: `C:\ProgramData\AudioShareUploader\` (`settings.json`, `inrichting.json`, `remote.json` = laatst ontvangen taken, `tasks.json` = status per taak, `uploads.json` = wachtrij en logboek, `werk\`).
+- Bijwerken: Uploader afsluiten, exe vervangen, starten.
 
-## Bouwen (voor de ontwikkelaar)
+## Bouwen (ontwikkelaar)
 
-Python 3.12 of 3.13 op Windows, met "Add python.exe to PATH". Dubbelklik `build_exe.bat`: die installeert de onderdelen en PyInstaller en zet de exe in `dist\`.
+Python 3.12 of 3.13 op Windows met "Add python.exe to PATH". Dubbelklik `build_exe.bat`; de exe komt in `dist\`.
 
-Onderdelen: `requests` (AudioShare), `miniaudio` + `lameenc` (omzetten naar MP3), `mutagen` (duur en bitrate lezen), `pystray` + `pillow` (icoon bij de klok), Tkinter (venster).
+Onderdelen: `requests`, `miniaudio` + `lameenc` (MP3), `mutagen`, `sounddevice` (geluidsingang, PortAudio zit erin), `soundfile` (FLAC), `numpy`, `pystray` + `pillow`, Tkinter.
 
-Code in `ausu\`: `rules.py` (bron, datum, titel, planning), `engine.py` (de lus), `uploads.py` (wachtrij, opnieuw proberen, vervangen), `api.py` (Maker API), `media.py` (controleren en omzetten), `store.py` (instellingen, taken, Credential Manager), `gui.py` (het venster). Tests: `python -m pytest tests`.
+Code in `ausu\`: `engine.py` (de lus, opnemen via UDP, verwerken), `remote.py` (taken uit AudioShare, status terugmelden, overstap), `udp.py`, `recorder.py` (ingang → WAV, bewaking), `wavwriter.py`, `inrichting.py`, `rules.py`, `uploads.py`, `api.py`, `media.py`, `store.py`, `gui.py`. Tests: `python -m pytest tests` (de tests tegen AudioShare draaien als `AUDIOSHARE_DIR` naar de AudioShare-code wijst).

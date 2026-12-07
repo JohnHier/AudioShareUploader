@@ -156,6 +156,36 @@ class Client:
     def finalize(self, draft_id) -> dict:
         return self._req("POST", f"/api/v1/me/drafts/{draft_id}/finalize", json={})
 
+    def upload_info(self, program_id) -> dict:
+        return self._req("GET", f"/api/v1/me/programs/{program_id}/upload-info") or {}
+
+    # bediening op afstand (AudioShare 1.9.0) -----------------------------------
+    def uploader_tasks(self, since=None):
+        """→ None als er niets veranderd is (304), anders {revision, tasks, commands}."""
+        try:
+            r = self.s.get(self.base + "/api/v1/me/uploader/tasks", params={"since": since} if since else None, headers=self._h(), timeout=30)
+        except requests.RequestException as e:
+            raise ApiError(0, "NETWORK", str(e).split("(Caused by")[0].strip()[:200])
+        if r.status_code == 304:
+            return None
+        if r.status_code == 404:
+            raise ApiError(404, "NOT_SUPPORTED", "Deze AudioShare kent nog geen taken op afstand")
+        if r.status_code >= 400:
+            try:
+                err = (r.json() or {}).get("error") or {}
+            except ValueError:
+                err = {}
+            if isinstance(err, str):
+                err = {"message": err}
+            raise ApiError(r.status_code, err.get("code") or f"HTTP_{r.status_code}", err.get("message") or "")
+        return r.json()
+
+    def uploader_report(self, body: dict) -> dict:
+        return self._req("POST", "/api/v1/me/uploader/report", json=body) or {}
+
+    def uploader_import(self, tasks: list) -> dict:
+        return self._req("POST", "/api/v1/me/uploader/import", json={"tasks": tasks}) or {}
+
 
 # ---------------------------------------------------------------------------
 

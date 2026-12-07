@@ -119,10 +119,11 @@ def broadcast_date(task: dict, file: Path, today: date) -> date:
     return today
 
 
-def title(template: str, program: str, d: date, file: Path) -> str:
+def title(template: str, program: str, d: date, file: Path, tijd: str = "") -> str:
     t = template if (template or "").strip() else "{programma} {datum}"
     out = (
         t.replace("{programma}", program)
+        .replace("{tijd}", tijd or datetime.now().strftime("%H:%M"))
         .replace("{datum}", d.strftime("%d-%m-%Y"))
         .replace("{dag}", DAY_NAMES[d.weekday()])
         .replace("{bestand}", file.stem)
@@ -166,7 +167,34 @@ def next_slot(task: dict, now: datetime):
     return None
 
 
+def in_window(task: dict, now: datetime, lead_minutes: int = 5) -> bool:
+    """Valt nu (met 5 minuten speling vooraf) in het roosterblok van een UDP-taak?"""
+    days = task.get("window_days") or []
+    t0, t1 = parse_time(task.get("window_from", "")), parse_time(task.get("window_to", ""))
+    if not days or not t0 or not t1:
+        return False
+    probe = now + timedelta(minutes=lead_minutes)
+    for cand in (now, probe):
+        for back in (0, 1):  # een blok over middernacht begon gisteren
+            day = cand.date() - timedelta(days=back)
+            if wd(day) not in days:
+                continue
+            start = datetime.combine(day, t0)
+            end = datetime.combine(day, t1)
+            if end <= start:
+                end += timedelta(days=1)
+            if start <= cand < end:
+                return True
+    return False
+
+
 def describe_moment(task: dict) -> str:
+    if task.get("trigger") == "udp":
+        days = task.get("window_days") or []
+        if days:
+            dd = "elke dag" if len(days) == 7 else ", ".join(DAY_SHORT[d - 1] for d in sorted(days))
+            return f"UDP {dd} {task.get('window_from', '')}–{task.get('window_to', '')}"
+        return f"UDP START {task.get('slug', '')}"
     if task.get("trigger") == "schedule":
         days = task.get("days") or []
         if len(days) == 7:

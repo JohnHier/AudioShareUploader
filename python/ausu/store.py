@@ -14,7 +14,7 @@ import uuid
 from pathlib import Path
 
 APP_NAME = "AudioShare Uploader"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def data_dir() -> Path:
@@ -191,6 +191,13 @@ class Store:
     def get_state(self, tid) -> dict:
         with self.lock:
             return copy.deepcopy(self.state.get(tid) or STATE_DEFAULTS)
+
+    def move_state(self, old_id, new_id):
+        """Overstap: de status van een lokale taak hoort voortaan bij de taak in AudioShare."""
+        with self.lock:
+            if old_id in self.state:
+                self.state[new_id] = self.state.pop(old_id)
+                self.save_tasks()
 
     def update_state(self, tid, fn):
         with self.lock:
