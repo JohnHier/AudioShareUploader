@@ -1,3 +1,5 @@
+> **Vanaf 1.0 is de Uploader een Python-programma met een eigen venster: zie [`python/LEESMIJ.md`](python/LEESMIJ.md).** Deze Rust-versie (0.3, met webinterface) blijft hier staan ter referentie.
+
 # AudioShare Uploader 0.3.0
 
 Uploadt programma's automatisch naar AudioShare vanaf een server-pc in de studio: op een vaste tijd, of zodra een bestand vernieuwd is. Draait op de achtergrond onder de ingelogde Windows-gebruiker (zoals FileZilla of RoboTask) en wordt ingesteld via een webinterface.

@@ -1,0 +1,6 @@
+requests>=2.31
+miniaudio>=1.61
+lameenc>=1.7
+mutagen>=1.47
+pystray>=0.19
+pillow>=10
