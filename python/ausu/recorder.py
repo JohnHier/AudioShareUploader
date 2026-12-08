@@ -31,9 +31,54 @@ def _sd():
     return sounddevice
 
 
+_active_lock = threading.Lock()
+_active = 0  # open ingangen; zolang er een open is, de apparatenlijst niet verversen
+
+
+def refresh_devices():
+    """PortAudio opnieuw de apparaten laten opvragen. De Dante Virtual Soundcard
+    meldt zijn ingangen soms opnieuw aan; dan wijzen oude apparaatnummers naar
+    een ander apparaat (bijv. dezelfde naam via WDM-KS)."""
+    sd = _sd()
+    with _active_lock:
+        if _active:
+            return False
+        try:
+            sd._terminate()
+            sd._initialize()
+            return True
+        except Exception:
+            return False
+
+
+class _Tracked:
+    """Een geopende ingang die bijhoudt of hij nog open is."""
+
+    def __init__(self, stream, desc):
+        self.stream, self.desc = stream, desc
+        self._open = True
+
+    def start(self):
+        self.stream.start()
+
+    def stop(self):
+        self.stream.stop()
+
+    def close(self):
+        global _active
+        if self._open:
+            self._open = False
+            try:
+                self.stream.close()
+            finally:
+                with _active_lock:
+                    _active = max(0, _active - 1)
+
+
 def list_devices():
     """[(naam, hostapi, max_ingangskanalen, standaard_samplerate)] — WASAPI eerst."""
     sd = _sd()
+    refresh_devices()
     apis = sd.query_hostapis()
     out = []
     for d in sd.query_devices():
@@ -60,10 +105,14 @@ def sounddevice_stream(inp: dict, callback):
 
     Eerst 32-bit; weigert het apparaat dat (bijv. Dante via WDM-KS), dan 16-bit.
     De callback krijgt altijd int32 (16-bit wordt opgeschoven)."""
+    global _active
     sd = _sd()
+    refresh_devices()
     idx, maxch = find_device(inp["device"], inp.get("hostapi", ""))
     if idx is None:
-        raise RuntimeError(f"Geluidsapparaat niet gevonden: {inp['device']} ({inp.get('hostapi', '')})")
+        raise RuntimeError(f"Geluidsapparaat niet gevonden: {inp['device']} ({inp.get('hostapi', '')}). Staat de Dante Virtual Soundcard aan?")
+    info = sd.query_devices(idx)
+    desc = f"#{idx} {info['name']} via {sd.query_hostapis(info['hostapi'])['name']}"
     need = max(inp["channels"])
     if need > maxch:
         raise RuntimeError(f"{inp['device']} heeft maar {maxch} kanalen")
@@ -79,18 +128,26 @@ def sounddevice_stream(inp: dict, callback):
             cb = lambda data, frames, t, status: callback(data)  # noqa: E731
         else:
             cb = lambda data, frames, t, status: callback(data.astype(np.int32) << 16)  # noqa: E731
+        stream = None
         try:
             stream = sd.InputStream(device=idx, channels=need, samplerate=inp["samplerate"], dtype=dtype,
                                     blocksize=0, latency="high", callback=cb, extra_settings=extra)
             stream.start()
             stream.stop()  # alleen proberen; start() volgt bij de opname zelf
-            return stream
+            with _active_lock:
+                _active += 1
+            return _Tracked(stream, desc)
         except Exception as ex:
             errors.append(str(ex).split("\n")[0])
+            if stream is not None:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
     hint = ""
     if inp.get("hostapi") != "Windows WASAPI":
         hint = " Kies hetzelfde apparaat met 'Windows WASAPI' (of 'MME') in plaats van " + (inp.get("hostapi") or "deze aansturing") + "."
-    raise RuntimeError(f"{inp['device']} ({inp.get('hostapi', '')}) weigert {inp['samplerate']} Hz / {len(inp['channels'])} kanalen: {errors[-1][:160]}.{hint}")
+    raise RuntimeError(f"{desc} weigert {inp['samplerate']} Hz / {need} kanalen: {errors[-1][:160]}.{hint}")
 
 
 class _KeepAwake:
@@ -149,10 +206,16 @@ class Recording:
     def start(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.writer = WavWriter(self.path, len(self.inp["channels"]), self.inp["samplerate"])
+        self.stream = None
         try:
             self.stream = self.stream_factory(self.inp, self._callback)
             self.stream.start()
         except Exception as e:
+            if self.stream is not None:
+                try:
+                    self.stream.close()
+                except Exception:
+                    pass
             self.writer.close()
             self.path.unlink(missing_ok=True)
             raise RuntimeError(f"Ingang {self.inp['name']} niet beschikbaar: {e}")
@@ -246,8 +309,10 @@ def level_meter(inp: dict, seconds=2.0, stream_factory=sounddevice_stream) -> fl
         peak[0] = max(peak[0], int(np.abs(sel.astype(np.int64)).max()) if sel.size else 0)
 
     s = stream_factory(inp, cb)
-    s.start()
-    time.sleep(seconds)
-    s.stop()
-    s.close()
+    try:
+        s.start()
+        time.sleep(seconds)
+        s.stop()
+    finally:
+        s.close()
     return 20 * np.log10(max(peak[0], 1) / 2**31)
