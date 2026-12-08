@@ -880,7 +880,7 @@ class InrichtenTab:
         ttk.Button(r, text="Bewerken", command=lambda: self.edit_input(self._sel(self.in_tv))).pack(side="left", padx=4)
         ttk.Button(r, text="Verwijderen", command=self.del_input).pack(side="left")
         ttk.Button(r, text="Niveau testen", command=self.test_input).pack(side="left", padx=4)
-        self.level_lbl = ttk.Label(box, foreground=GREY)
+        self.level_lbl = ttk.Label(box, foreground=GREY, wraplength=560, justify="left")
         self.level_lbl.pack(anchor="w", pady=(4, 0))
 
         # mappen
@@ -1172,8 +1172,8 @@ class InputDialog:
         ttk.Label(f, text="Samplerate").grid(row=3, column=0, sticky="w")
         ttk.Combobox(f, textvariable=self.rate, values=["48000", "44100"], state="readonly", width=10).grid(row=3, column=1, sticky="w", pady=3)
         ttk.Label(f, foreground=GREY, wraplength=480, justify="left",
-                  text="Dante: kies de Dante-geluidskaart (bij voorkeur via Windows WASAPI) en het kanalenpaar waarop het programma binnenkomt. "
-                       "De samplerate volgt het Dante-netwerk, meestal 48 kHz." + (f"\n{err}" if err else "")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+                  text="Dante: kies de Dante Virtual Soundcard via 'Windows WASAPI' (niet WDM-KS) en het kanalenpaar waarop het programma binnenkomt. "
+                       "Bij 'DVS Receive 3-4' zijn kanaal 1-2 de Dante-kanalen 3 en 4. De samplerate volgt het Dante-netwerk, meestal 48 kHz." + (f"\n{err}" if err else "")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         b = ttk.Frame(f)
         b.grid(row=5, column=0, columnspan=2, sticky="e", pady=(12, 0))
         ttk.Button(b, text="Opslaan", command=self.ok).pack(side="left")

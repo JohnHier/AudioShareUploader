@@ -56,7 +56,10 @@ def find_device(name: str, hostapi: str):
 
 
 def sounddevice_stream(inp: dict, callback):
-    """Opent de ingang en geeft een object met start()/stop()/close()."""
+    """Opent de ingang en geeft een object met start()/stop()/close().
+
+    Eerst 32-bit; weigert het apparaat dat (bijv. Dante via WDM-KS), dan 16-bit.
+    De callback krijgt altijd int32 (16-bit wordt opgeschoven)."""
     sd = _sd()
     idx, maxch = find_device(inp["device"], inp.get("hostapi", ""))
     if idx is None:
@@ -70,8 +73,24 @@ def sounddevice_stream(inp: dict, callback):
             extra = sd.WasapiSettings(exclusive=False)
         except Exception:
             extra = None
-    return sd.InputStream(device=idx, channels=need, samplerate=inp["samplerate"], dtype="int32",
-                          blocksize=0, latency="high", callback=lambda data, frames, t, status: callback(data), extra_settings=extra)
+    errors = []
+    for dtype in ("int32", "int16"):
+        if dtype == "int32":
+            cb = lambda data, frames, t, status: callback(data)  # noqa: E731
+        else:
+            cb = lambda data, frames, t, status: callback(data.astype(np.int32) << 16)  # noqa: E731
+        try:
+            stream = sd.InputStream(device=idx, channels=need, samplerate=inp["samplerate"], dtype=dtype,
+                                    blocksize=0, latency="high", callback=cb, extra_settings=extra)
+            stream.start()
+            stream.stop()  # alleen proberen; start() volgt bij de opname zelf
+            return stream
+        except Exception as ex:
+            errors.append(str(ex).split("\n")[0])
+    hint = ""
+    if inp.get("hostapi") != "Windows WASAPI":
+        hint = " Kies hetzelfde apparaat met 'Windows WASAPI' (of 'MME') in plaats van " + (inp.get("hostapi") or "deze aansturing") + "."
+    raise RuntimeError(f"{inp['device']} ({inp.get('hostapi', '')}) weigert {inp['samplerate']} Hz / {len(inp['channels'])} kanalen: {errors[-1][:160]}.{hint}")
 
 
 class _KeepAwake:
