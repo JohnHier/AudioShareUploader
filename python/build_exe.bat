@@ -9,6 +9,16 @@ if errorlevel 1 (
     exit /b 1
 )
 echo.
+if exist "dist\AudioShareUploader.exe" (
+    del "dist\AudioShareUploader.exe" 2>nul
+    if exist "dist\AudioShareUploader.exe" (
+        echo De vorige AudioShareUploader.exe in dist draait nog.
+        echo Sluit hem af: rechtsklik op het icoon bij de klok - Afsluiten
+        echo ^(of Taakbeheer - AudioShareUploader.exe - Taak beeindigen^) en start dit bestand opnieuw.
+        pause
+        exit /b 1
+    )
+)
 echo === Exe bouwen ===
 python -m PyInstaller --onefile --windowed --clean --noconfirm --name AudioShareUploader --icon app.ico --add-data "app.ico;." --hidden-import pystray._win32 --collect-all _sounddevice_data --collect-all _soundfile_data AudioShareUploader.py
 if errorlevel 1 (
