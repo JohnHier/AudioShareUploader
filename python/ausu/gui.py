@@ -867,32 +867,32 @@ class InrichtenTab:
 
         cols = ttk.Frame(b)
         cols.pack(fill="both", expand=True, pady=(8, 0))
-        cols.columnconfigure(0, weight=1)
-        cols.columnconfigure(1, weight=1)
+        cols.columnconfigure(0, weight=1, uniform="inr")
+        cols.columnconfigure(1, weight=1, uniform="inr")
 
         # ingangen
         box = ttk.LabelFrame(cols, text="Ingangen (geluidskaart)", padding=8)
         box.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 6))
-        self.in_tv = self._list(box, [("name", "Naam", 150), ("dev", "Apparaat", 190), ("ch", "Kanalen", 70)])
+        self.in_tv = self._list(box, [("name", "Naam", 130), ("ch", "Kanalen", 60), ("dev", "Apparaat", 160)])
         r = ttk.Frame(box)
         r.pack(anchor="w", pady=(6, 0))
         ttk.Button(r, text="Toevoegen", command=lambda: self.edit_input(None)).pack(side="left")
         ttk.Button(r, text="Bewerken", command=lambda: self.edit_input(self._sel(self.in_tv))).pack(side="left", padx=4)
         ttk.Button(r, text="Verwijderen", command=self.del_input).pack(side="left")
-        ttk.Button(r, text="Niveau testen", command=self.test_input).pack(side="left", padx=4)
-        self.level_lbl = ttk.Label(box, foreground=GREY, wraplength=560, justify="left")
+        ttk.Button(r, text="Niveau testen", command=self.test_input).pack(side="left", padx=(4, 0))
+        self.level_lbl = ttk.Label(box, foreground=GREY, wraplength=440, justify="left")
         self.level_lbl.pack(anchor="w", pady=(4, 0))
 
         # mappen
         box = ttk.LabelFrame(cols, text="Mappen", padding=8)
         box.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=(0, 6))
-        self.fo_tv = self._list(box, [("name", "Naam", 150), ("path", "Pad", 260)])
+        self.fo_tv = self._list(box, [("name", "Naam", 130), ("path", "Pad", 160)])
         r = ttk.Frame(box)
         r.pack(anchor="w", pady=(6, 0))
         ttk.Button(r, text="Toevoegen", command=lambda: self.edit_folder(None)).pack(side="left")
         ttk.Button(r, text="Bewerken", command=lambda: self.edit_folder(self._sel(self.fo_tv))).pack(side="left", padx=4)
         ttk.Button(r, text="Verwijderen", command=self.del_folder).pack(side="left")
-        ttk.Label(box, foreground=GREY, text="Alleen uit deze mappen mag de Uploader lezen, en alleen hierin opslaan.").pack(anchor="w", pady=(4, 0))
+        ttk.Label(box, foreground=GREY, wraplength=440, justify="left", text="Alleen uit deze mappen mag de Uploader lezen, en alleen hierin opslaan.").pack(anchor="w", pady=(4, 0))
 
         # UDP
         box = ttk.LabelFrame(cols, text="UDP-sturing (START / STOP)", padding=8)
@@ -952,7 +952,7 @@ class InrichtenTab:
         self.in_tv.delete(*self.in_tv.get_children())
         for i in d["inputs"]:
             ch = "-".join(map(str, i["channels"]))
-            self.in_tv.insert("", "end", iid=i["name"], values=(i["name"], f"{i['device']} ({i.get('hostapi', '')})", ch))
+            self.in_tv.insert("", "end", iid=i["name"], values=(i["name"], ch, f"{i['device']} · {short_api(i.get('hostapi', ''))}"))
         self.fo_tv.delete(*self.fo_tv.get_children())
         for f in d["folders"]:
             self.fo_tv.insert("", "end", iid=f["name"], values=(f["name"], f["path"]))
@@ -968,6 +968,7 @@ class InrichtenTab:
         self.silence.set(str(d.get("silence_secs") or 60))
 
     def _changed(self, what):
+        self.level_lbl.configure(text="")
         self.e.inrichting.save()
         self.e.log("Inrichten", "Info", what)
         self.e.remote.wake()  # nieuwe namen meteen naar AudioShare
@@ -1131,6 +1132,10 @@ class InrichtenTab:
         self._changed(f"Opnamemap {path}, opruimen na {days or 'nooit'} dagen")
 
 
+def short_api(api: str) -> str:
+    return {"Windows WASAPI": "WASAPI", "Windows WDM-KS": "WDM-KS", "Windows DirectSound": "DirectSound"}.get(api, api)
+
+
 class InputDialog:
     def __init__(self, tab: InrichtenTab, cur):
         self.tab, self.cur = tab, cur
@@ -1152,18 +1157,18 @@ class InputDialog:
         self.dev = tk.StringVar()
         self.ch = tk.StringVar()
         self.rate = tk.StringVar(value=str(cur["samplerate"]) if cur else "48000")
-        labels = [f"{n} — {a} ({c} kanalen)" for n, a, c, _ in self.devices]
+        labels = [f"{n}  ·  {short_api(a)}  ·  {c} kan." for n, a, c, _ in self.devices]
         if cur:
             lbl = next((l for l, x in zip(labels, self.devices) if x[0] == cur["device"] and x[1] == cur.get("hostapi")), None)
             if not lbl:
-                lbl = f"{cur['device']} — {cur.get('hostapi', '')} (niet gevonden)"
+                lbl = f"{cur['device']}  ·  {short_api(cur.get('hostapi', ''))}  ·  niet gevonden"
                 labels.insert(0, lbl)
                 self.devices.insert(0, (cur["device"], cur.get("hostapi", ""), max(cur["channels"]), cur["samplerate"]))
             self.dev.set(lbl)
         ttk.Label(f, text="Naam (zoals AudioShare hem ziet)").grid(row=0, column=0, sticky="w")
         ttk.Entry(f, textvariable=self.name, width=44).grid(row=0, column=1, sticky="w", pady=3)
         ttk.Label(f, text="Geluidsapparaat").grid(row=1, column=0, sticky="w")
-        self.dev_cb = ttk.Combobox(f, textvariable=self.dev, values=labels, state="readonly", width=60)
+        self.dev_cb = ttk.Combobox(f, textvariable=self.dev, values=labels, state="readonly", width=72)
         self.dev_cb.grid(row=1, column=1, sticky="w", pady=3)
         self.dev_cb.bind("<<ComboboxSelected>>", lambda _e: self._channels())
         ttk.Label(f, text="Kanalen").grid(row=2, column=0, sticky="w")
@@ -1171,7 +1176,7 @@ class InputDialog:
         self.ch_cb.grid(row=2, column=1, sticky="w", pady=3)
         ttk.Label(f, text="Samplerate").grid(row=3, column=0, sticky="w")
         ttk.Combobox(f, textvariable=self.rate, values=["48000", "44100"], state="readonly", width=10).grid(row=3, column=1, sticky="w", pady=3)
-        ttk.Label(f, foreground=GREY, wraplength=480, justify="left",
+        ttk.Label(f, foreground=GREY, wraplength=620, justify="left",
                   text="Dante: kies de Dante Virtual Soundcard via 'Windows WASAPI' (niet WDM-KS) en het kanalenpaar waarop het programma binnenkomt. "
                        "Bij 'DVS Receive 3-4' zijn kanaal 1-2 de Dante-kanalen 3 en 4. De samplerate volgt het Dante-netwerk, meestal 48 kHz." + (f"\n{err}" if err else "")).grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
         b = ttk.Frame(f)
