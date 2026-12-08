@@ -6,8 +6,33 @@ hoofdletters maken niet uit. Antwoord altijd één datagram terug.
 De vertraging (ms) na START en na STOP wordt bij het inrichten ingesteld.
 """
 
+import ipaddress
 import socket
 import threading
+
+
+def sender_allowed(sender: str, allowed) -> bool:
+    """Toegestane afzenders: een los adres (192.168.1.20), een netwerk (192.168.1.0/24
+    of 192.168.1.*) of * voor iedereen."""
+    try:
+        ip = ipaddress.ip_address(sender)
+    except ValueError:
+        return False
+    for a in allowed:
+        a = a.strip()
+        if not a:
+            continue
+        if a == "*":
+            return True
+        if a.endswith(".*"):
+            parts = a[:-2].split(".")
+            a = ".".join(parts + ["0"] * (4 - len(parts))) + f"/{8 * len(parts)}"
+        try:
+            if ip in ipaddress.ip_network(a, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
 
 
 def parse(text: str):
@@ -89,8 +114,7 @@ class UdpServer:
 
     def handle(self, text: str, sender: str) -> str:
         cfg = self.e.inrichting.udp()
-        allowed = [a.strip() for a in cfg.get("allowed") or [] if a.strip()]
-        if sender not in allowed:
+        if not sender_allowed(sender, cfg.get("allowed") or []):
             self.e.log("UDP", "Warn", f"Genegeerd: {text.strip()[:60]!r} van {sender} (niet in de lijst van afzenders)")
             return ""
         cmd, slug, key = parse(text)

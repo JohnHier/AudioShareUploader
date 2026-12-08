@@ -67,6 +67,18 @@ def test_parse():
     assert parse("  status ") == ("STATUS", None, None)
 
 
+def test_sender_allowed():
+    from ausu.udp import sender_allowed
+
+    assert sender_allowed("127.0.0.1", ["127.0.0.1"])
+    assert not sender_allowed("192.168.1.20", ["127.0.0.1"])
+    assert sender_allowed("192.168.1.20", ["127.0.0.1", "192.168.1.*"])
+    assert sender_allowed("192.168.1.20", ["192.168.1.0/24"])
+    assert not sender_allowed("192.168.2.20", ["192.168.1.0/24"])
+    assert sender_allowed("10.0.0.5", ["*"])
+    assert not sender_allowed("10.0.0.5", ["255.255.255.255"])
+
+
 def test_window():
     t = {"window_days": [1], "window_from": "20:00", "window_to": "21:00"}
     mon = datetime(2026, 12, 7)

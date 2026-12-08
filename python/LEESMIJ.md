@@ -54,7 +54,7 @@ Tabblad **Inrichten**, met een beheerwachtwoord dat je de eerste keer kiest.
 
 - **Ingangen:** naam (zoals AudioShare hem ziet), geluidsapparaat, kanaal of kanalenpaar, samplerate. Dante: kies de Dante-geluidskaart, bij voorkeur via *Windows WASAPI*, en het kanalenpaar. **Niveau testen** meet 3 seconden en toont het piekniveau.
 - **Mappen:** naam en pad. Alleen uit deze mappen leest de Uploader, en alleen hierin slaat hij op. Netwerkschijven (`Y:\`) werken zoals in Verkenner.
-- **UDP:** poort (standaard 47820), toegestane afzenders (IP-adressen; 127.0.0.1 = deze pc), optioneel een sleutel (`key=…` in elk commando), vertraging na START en na STOP in milliseconden.
+- **UDP:** poort (standaard 47820), toegestane afzenders (een adres zoals 192.168.1.20, een netwerk zoals 192.168.1.* of 192.168.1.0/24, of * voor iedereen; 127.0.0.1 = deze pc), optioneel een sleutel (`key=…` in elk commando), vertraging na START en na STOP in milliseconden.
 - **Opnames:** opnamemap, originele WAV's opruimen na zoveel dagen (0 = nooit), melding bij stilte na zoveel seconden.
 
 Hernoem je een ingang of map, zet dan de taken in AudioShare die hem gebruiken om.

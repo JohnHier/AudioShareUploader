@@ -905,7 +905,7 @@ class InrichtenTab:
             ttk.Label(box, text=lbl).grid(row=i, column=0, sticky="w", pady=2)
             ttk.Entry(box, textvariable=self.udp_vars[k], width=24 if k == "allowed" else 12).grid(row=i, column=1, sticky="w", padx=6)
         ttk.Label(box, foreground=GREY, wraplength=380, justify="left",
-                  text="Afzenders: IP-adressen met komma's, 127.0.0.1 = deze pc. Vertraging: StationPlaylist stuurt vaak te vroeg; "
+                  text="Afzenders, met komma's: een adres (192.168.1.20), een netwerk (192.168.1.* of 192.168.1.0/24) of * voor iedereen; 127.0.0.1 = deze pc. Vertraging: StationPlaylist stuurt vaak te vroeg; "
                        "na START begint de opname zoveel ms later, na STOP loopt hij zoveel ms door.").grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 4))
         ttk.Button(box, text="UDP opslaan", command=self.save_udp).grid(row=7, column=0, sticky="w")
 
@@ -1100,6 +1100,12 @@ class InrichtenTab:
             messagebox.showwarning(APP_NAME, "Poort 1024–65535; vertraging 0–300000 ms.", parent=self.win.root)
             return
         allowed = [a.strip() for a in v["allowed"].replace(";", ",").split(",") if a.strip()] or ["127.0.0.1"]
+        from .udp import sender_allowed
+
+        bad = [a for a in allowed if a != "*" and not sender_allowed("127.0.0.1", [a]) and not _valid_net(a)]
+        if bad:
+            messagebox.showwarning(APP_NAME, f"Geen geldig adres of netwerk: {', '.join(bad)}\n\nVoorbeelden: 192.168.1.20, 192.168.1.*, 192.168.1.0/24, *", parent=self.win.root)
+            return
         inr = self.e.inrichting
         with inr.lock:
             inr.data["udp"].update(enabled=self.udp_on.get(), port=port, allowed=allowed, key=v["key"], delay_start_ms=ds, delay_stop_ms=dt)
@@ -1130,6 +1136,21 @@ class InrichtenTab:
         with inr.lock:
             inr.data.update(rec_dir=path, cleanup_days=max(0, days), silence_secs=max(5, sil))
         self._changed(f"Opnamemap {path}, opruimen na {days or 'nooit'} dagen")
+
+
+def _valid_net(a: str) -> bool:
+    import ipaddress
+
+    if a.endswith(".*"):
+        parts = a[:-2].split(".")
+        if not 1 <= len(parts) <= 3:
+            return False
+        a = ".".join(parts + ["0"] * (4 - len(parts))) + f"/{8 * len(parts)}"
+    try:
+        ipaddress.ip_network(a, strict=False)
+        return True
+    except ValueError:
+        return False
 
 
 def short_api(api: str) -> str:
